@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Airport Baggage-Tracking Edge Nodes — Live Demo</title>
+<style>
+  :root{--bg:#06090f;--panel:#0d141f;--panel2:#0a1018;--line:#1c2a3c;--text:#e7f0fb;--muted:#7e92ac;
+    --cyan:#4fd1ff;--teal:#2ee6a8;--red:#ff5470;--amber:#ffb648;--violet:#9f8bff}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(900px 520px at 12% -10%,#10263d 0%,var(--bg) 62%);color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:22px 20px 44px}
+  .wrap{max-width:1240px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+  h1{font-size:22px;margin:0;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+  .btn{background:#12283a;border:1px solid #245a72;color:#8fd8ff;font-family:inherit;font-size:12px;font-weight:700;
+    padding:9px 13px;border-radius:10px;cursor:pointer}
+  .btn:hover{background:#193648}
+  .btn.danger{background:#35121a;border-color:#6b2233;color:#ffb3bf}
+  .btn.danger:hover{background:#45171f}
+  .btn.warn{background:#332610;border-color:#6b5320;color:#ffd39a}
+  .btn.warn:hover{background:#433216}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .badge{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;font-size:11.5px;font-weight:700;color:var(--teal)}
+  .badge .dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor}
+  .badge.bad{color:var(--red);border-color:#51202b;background:#1d0d12}
+
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
+  @media(max-width:1000px){.grid{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column;gap:16px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .panel h2{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;font-weight:700}
+  .panel h2 .hint{text-transform:none;letter-spacing:0;color:#4f6480;font-weight:500;margin-left:6px}
+
+  /* pipeline */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  @media(max-width:700px){.steps{grid-template-columns:1fr 1fr}}
+  .step{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:10px 11px;
+    transition:.2s;overflow:hidden}
+  .step .n{font-size:9.5px;font-weight:800;letter-spacing:.1em;color:#3f5470;font-variant-numeric:tabular-nums}
+  .step .t{font-size:12px;font-weight:700;margin:3px 0 3px}
+  .step .tech{font-size:10px;color:#68809c;line-height:1.35;min-height:26px}
+  .step .out{font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#5d7590;
+    margin-top:6px;padding-top:6px;border-top:1px solid #16222f;word-break:break-all}
+  .step.run{border-color:#2b6f8c;background:#0d2230;box-shadow:0 0 0 1px #1e5468 inset}
+  .step.run .out{color:var(--cyan)}
+  .step.ok{border-color:#1d5341;background:#0c1e19}
+  .step.ok .out{color:var(--teal)}
+  .step.fail{border-color:#5c1f2b;background:#1e0f14}
+  .step.fail .out{color:#ff9daa}
+  .step .n::after{content:""}
+
+  /* bag card */
+  .bag{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.bag{grid-template-columns:1fr}}
+  .kv{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+  .kv .k{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#5d7590;font-weight:800}
+  .kv .v{font-size:13.5px;font-weight:700;margin-top:5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    word-break:break-all}
+  .kv .v.small{font-size:11.5px;color:#a9c1da;font-weight:600}
+  .sealed{margin-top:12px;background:#081019;border:1px solid #16283c;border-radius:10px;padding:10px 12px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:#5fd0c0;line-height:1.65;
+    word-break:break-all;min-height:58px}
+  .sealed .lbl{color:#40566f;display:block;font-family:ui-sans-serif,system-ui,sans-serif;font-size:9.5px;
+    letter-spacing:.1em;text-transform:uppercase;font-weight:800;margin-bottom:4px}
+
+  /* log */
+  .log{height:286px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.2px;
+    line-height:1.5;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+  .log div{padding:4px 2px;border-bottom:1px solid #121e2b;display:flex;gap:7px;align-items:baseline}
+  .log .t{color:#40556e;flex:0 0 44px;font-variant-numeric:tabular-nums}
+  .log .src{color:#7f96b1;flex:0 0 auto}
+  .log .pl{color:#c2d5e9;line-height:1.45}
+  .log .pl.ok{color:var(--teal)}
+  .log .pl.bad{color:#ff8ea0}
+  .log .pl.warn{color:var(--amber)}
+
+  /* stats */
+  .stat{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #16222f;font-size:12.5px}
+  .stat span{color:var(--muted)}
+  .stat b{font-variant-numeric:tabular-nums;text-align:right}
+  .stat b.good{color:var(--teal)}
+  .stat b.hot{color:var(--amber)}
+  .stat b.bad{color:var(--red)}
+  .threat{margin-top:12px}
+  .trow{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:6px}
+  .tbar{height:8px;border-radius:99px;background:#16222f;overflow:hidden}
+  .tbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2ee6a8,#ffb648,#ff5470);
+    transition:width .2s}
+  .note{color:#4f6480;font-size:11.5px;margin-top:11px;line-height:1.55}
+  .foot{color:#405468;font-size:11px;margin-top:18px;line-height:1.6;text-align:center}
+  .grant{font-size:11.5px;color:#9f8bff;margin-top:10px;font-weight:700;display:none}
+  .grant.show{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Airport Baggage-Tracking Edge Nodes</h1>
+      <div class="sub">Zero-plaintext terminal edge · sensitive-data crypto pipeline · inter-terminal handover · spoof quarantine</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn" id="runBtn">Run bag lifecycle</button>
+      <button class="btn danger" id="tamperBtn">Tamper next payload</button>
+      <button class="btn warn" id="spoofBtn">Inject spoof burst</button>
+      <button class="btn" id="airlineBtn">Airline grant (30 min)</button>
+      <button class="btn" id="resetBtn">Reset node</button>
+      <div class="badge" id="nodeBadge"><span class="dot"></span><span id="nodeTxt">terminal1-edge · TRUSTED</span></div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel">
+        <h2>Cryptographic pipeline <span class="hint">bag scan → terminal edge → hub delegation</span></h2>
+        <div class="steps" id="steps"></div>
+        <div class="grant" id="grantTxt"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Live baggage record</h2>
+        <div class="bag">
+          <div class="kv"><div class="k">Rotating tag ID</div><div class="v" id="bagTag">BAG-2026-W49-0000</div></div>
+          <div class="kv"><div class="k">Status</div><div class="v small" id="bagStatus">awaiting scan</div></div>
+          <div class="kv"><div class="k">Spatial grid cell (500 m)</div><div class="v small" id="bagGrid">—</div></div>
+          <div class="kv"><div class="k">Terminal owner</div><div class="v small" id="bagTerm">terminal1-edge</div></div>
+        </div>
+        <div class="sealed" id="sealedOut"><span class="lbl">Sealed record on edge (ciphertext only)</span>no record sealed yet</div>
+        <div class="note">The tag encrypts status telemetry client-side. The terminal's SQLite store holds nonces, HMAC tags and ciphertext — never passenger identity or plaintext status.</div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="panel">
+        <h2>Edge node log</h2>
+        <div class="log" id="log"></div>
+      </div>
+      <div class="panel">
+        <h2>Privacy-preserving metrics</h2>
+        <div class="stat"><span>Records sealed</span><b id="sSealed">0</b></div>
+        <div class="stat"><span>HMAC rejections</span><b id="sReject" class="bad">0</b></div>
+        <div class="stat"><span>SSE trapdoor matches</span><b id="sSse">0</b></div>
+        <div class="stat"><span>FE dwell (inner product)</span><b id="sDwell" class="good">—</b></div>
+        <div class="stat"><span>HE transfer total (Paillier)</span><b id="sHe" class="good">—</b></div>
+        <div class="stat"><span>DP noisy flow count</span><b id="sDp" class="hot">—</b></div>
+        <div class="stat"><span>Node state</span><b id="sNode" class="good">TRUSTED</b></div>
+        <div class="note">Dwell and transfer totals are computed by adding ciphertexts and inner products — no individual payload is decrypted. The public flow count carries Laplace noise (Δf = 1.0, ε = 0.75).</div>
+      </div>
+      <div class="panel">
+        <h2>Node threat monitor</h2>
+        <div class="threat">
+          <div class="trow"><span>Scan burst (rolling 5 s)</span><b id="burstTxt">0 / 10</b></div>
+          <div class="tbar"><i id="burstFill"></i></div>
+        </div>
+        <div class="stat" style="margin-top:12px"><span>Payload entropy</span><b id="sEnt">7.42 bits/byte</b></div>
+        <div class="stat"><span>Canary file .canary_node.dat</span><b id="sCanary" class="good">intact</b></div>
+        <div class="stat"><span>Circuit breaker</span><b id="sBreaker" class="good">armed</b></div>
+        <div class="note">Bursts above 10 scans / 5 s, entropy above 7.6 bits/byte, or a modified canary trip the breaker: the node is quarantined and answers HTTP 423 until an operator resets it.</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Simulation of the architecture in the Airport Baggage-Tracking Edge Nodes report (Case Study 11, Juveriya Tasneem, 1NC23CI024). Cryptographic values shown are deterministic-looking placeholders; no real keys, tags or passenger data are used.</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const stepsEl = $('#steps'), logEl = $('#log');
+const rndHex = n => Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const STEPS = [
+  { k: 'seal',   n: '01', t: 'Seal telemetry',  tech: 'AES-256-GCM + HMAC-SHA256' },
+  { k: 'verify', n: '02', t: 'Edge verify',     tech: 'hmac.compare_digest (constant time)' },
+  { k: 'ibe',    n: '03', t: 'Terminal routing',tech: 'Hashed ElGamal IBE · MODP-2048' },
+  { k: 'abe',    n: '04', t: 'Policy check',    tech: 'CP-ABE · Handler AND Terminal' },
+  { k: 'sse',    n: '05', t: 'Encrypted search',tech: 'Curtmola SSE-1 trapdoor' },
+  { k: 'fe',     n: '06', t: 'Dwell analytics', tech: 'ABDP15 IPFE inner product' },
+  { k: 'pre',    n: '07', t: 'Airline handover',tech: 'BBS98 proxy re-encryption' },
+  { k: 'he',     n: '08', t: 'Transfer totals', tech: 'Paillier additive HE' },
+  { k: 'guard',  n: '09', t: 'Threat isolation',tech: 'burst + entropy + canary tripwire' }
+];
+
+const S = {
+  running: false, sealed: 0, rejected: 0, sse: 0, tampered: false,
+  quarantined: false, threat: 0, burst: 0, canary: true,
+  dwell: [15, 22, 18, 45, 10, 0, 0], transfers: [12, 14, 19],
+  record: 0, grantEnd: 0
+};
+
+function stepCard(s, cls, out) {
+  return '<div class="step ' + (cls || '') + '" id="step-' + s.k + '">' +
+    '<div class="n">STEP ' + s.n + '</div><div class="t">' + s.t + '</div>' +
+    '<div class="tech">' + s.tech + '</div>' +
+    '<div class="out">' + (out || 'idle') + '</div></div>';
+}
+function renderSteps() {
+  const outs = {};
+  STEPS.forEach(s => outs[s.k] = null);
+  stepsEl.innerHTML = STEPS.map(s => stepCard(s, '', outs[s.k])).join('');
+}
+function setStep(k, cls, out) {
+  const el = document.getElementById('step-' + k);
+  if (!el) return;
+  el.className = 'step ' + cls;
+  el.querySelector('.out').textContent = out;
+}
+
+function stamp() {
+  const d = new Date();
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map(x => String(x).padStart(2, '0')).join(':');
+}
+function log(src, payload, cls) {
+  const row = document.createElement('div');
+  row.innerHTML = '<span class="t">' + stamp() + '</span><span class="src">' + src +
+    '</span><span class="pl ' + (cls || '') + '">' + payload + '</span>';
+  logEl.insertBefore(row, logEl.firstChild);
+  while (logEl.children.length > 100) logEl.removeChild(logEl.lastChild);
+}
+
+function refresh() {
+  const dwell = S.dwell.reduce((a, b) => a + b, 0);
+  const transfer = S.transfers.reduce((a, b) => a + b, 0);
+  const dp = Math.round(48 + laplace(1 / 0.75));
+  $('#sSealed').textContent = S.sealed;
+  $('#sReject').textContent = S.rejected;
+  $('#sSse').textContent = S.sse;
+  $('#sDwell').textContent = dwell + ' min';
+  $('#sHe').textContent = transfer + ' transfers';
+  $('#sDp').textContent = dp + ' bags';
+  $('#sNode').textContent = S.quarantined ? 'QUARANTINED' : (S.threat > 2 ? 'SUSPICIOUS' : 'TRUSTED');
+  $('#sNode').className = S.quarantined ? 'bad' : (S.threat > 2 ? 'hot' : 'good');
+  $('#sCanary').textContent = S.canary ? 'intact' : 'MODIFIED';
+  $('#sCanary').className = S.canary ? 'good' : 'bad';
+  $('#sBreaker').textContent = S.quarantined ? 'TRIPPED' : 'armed';
+  $('#sBreaker').className = S.quarantined ? 'bad' : 'good';
+  $('#sEnt').textContent = (7.2 + Math.random() * 0.5).toFixed(2) + ' bits/byte';
+  const pct = Math.min(100, (S.burst / 10) * 100);
+  $('#burstFill').style.width = pct + '%';
+  $('#burstTxt').textContent = S.burst + ' / 10';
+  $('#bagTag').textContent = S.tag || 'BAG-2026-W49-0000';
+  const badge = $('#nodeBadge');
+  badge.classList.toggle('bad', S.quarantined);
+  $('#nodeTxt').textContent = S.quarantined ? 'terminal1-edge · QUARANTINED' : 'terminal1-edge · TRUSTED';
+  const remain = S.grantEnd - Date.now();
+  const g = $('#grantTxt');
+  if (remain > 0) {
+    g.classList.add('show');
+    const m = Math.floor(remain / 60000), sec = Math.floor((remain % 60000) / 1000);
+    g.textContent = 'PRE delegation active: airport → airline-delta · expires in ' +
+      m + ':' + String(sec).padStart(2, '0');
+  } else {
+    g.classList.remove('show');
+  }
+}
+
+function laplace(b) {
+  const u = Math.random() - 0.5;
+  return -b * Math.sign(u) * Math.log(1 - 2 * Math.abs(u));
+}
+
+function newBag() {
+  S.record++;
+  S.tag = 'BAG-2026-W49-' + String(1000 + Math.floor(Math.random() * 8999));
+  $('#bagTag').textContent = S.tag;
+  $('#bagGrid').textContent = 'grid ' + (11 + Math.floor(Math.random() * 9)) +
+    String.fromCharCode(65 + Math.floor(Math.random() * 6)) + ' · cloaked';
+  $('#bagStatus').textContent = 'In transit · ' + (Math.random() > 0.5 ? 'Terminal 1' : 'Terminal 2');
+  $('#bagTerm').textContent = Math.random() > 0.35 ? 'terminal1-edge' : 'terminal2-edge';
+  S.nonce = rndHex(8);
+  S.tagHex = rndHex(8);
+  $('#sealedOut').innerHTML = '<span class="lbl">Sealed record on edge (ciphertext only)</span>' +
+    'nonce ' + S.nonce + '… · hmac ' + S.tagHex + '… · ct ' + rndHex(28) + '…' +
+    '<br>schema: id, nonce, hmac_tag, ciphertext, created_at';
+}
+
+async function runLifecycle() {
+  if (S.running) return;
+  if (S.quarantined) {
+    log('terminal1', 'POST /scan → 423 LOCKED · node quarantined, reset required', 'bad');
+    return;
+  }
+  S.running = true;
+  renderSteps();
+  newBag();
+  log('bag.py', 'scan ' + S.tag + ' · sealing status telemetry', 'ok');
+
+  const seq = [
+    ['seal', 'nonce ' + S.nonce + '… tag ' + S.tagHex + '… H=7.4', 'AES-GCM seal + HMAC computed on tag', 420],
+    ['verify', '200 OK · record #' + (S.record + 13), 'terminal1_edge compare_digest passed', 380],
+    ['ibe', '→ terminal1-edge', 'Hashed ElGamal ciphertext routed by identity', 380],
+    ['abe', 's1 + s2 = senc', 'Handler AND Terminal shares reconstructed', 380],
+    ['sse', 'Tw ' + rndHex(4) + '… · match #' + (S.record + 13), 'trapdoor evaluated over encrypted index', 360],
+    ['fe', '⟨x,y⟩ = ' + S.dwell.reduce((a, b) => a + b, 0) + ' min', 'inner product over encrypted stay vectors', 380],
+    ['pre', 'rk → airline-delta', 'ciphertext re-keyed · 30-min grant issued', 400],
+    ['he', 'Σ = ' + S.transfers.reduce((a, b) => a + b, 0), 'Paillier addition of terminal transfers', 360],
+    ['guard', 'healthy · canary intact', 'burst 0/10 · entropy nominal', 340]
+  ];
+
+  for (const [k, out, msg, wait] of seq) {
+    setStep(k, 'run', 'running…');
+    await sleep(wait);
+
+    if (k === 'verify' && S.tampered) {
+      S.tampered = false;
+      S.rejected++;
+      S.threat = Math.min(5, S.threat + 1);
+      setStep(k, 'fail', 'HTTP 400 · HMAC mismatch');
+      log('terminal1', 'POST /scan → 400 REJECTED · tampered ciphertext, threat index ' + S.threat, 'bad');
+      refresh();
+      S.running = false;
+      return;
+    }
+
+    setStep(k, 'ok', out);
+    log(k === 'guard' ? 'guard' : 'terminal1', msg, 'ok');
+
+    if (k === 'sse') S.sse++;
+    if (k === 'pre') { S.grantEnd = Date.now() + 30 * 60000; }
+    if (k === 'seal') S.sealed++;
+    if (k === 'fe') {
+      S.dwell = S.dwell.map(v => Math.max(0, v + Math.round((Math.random() - 0.5) * 6)));
+      S.transfers = S.transfers.map(v => Math.max(0, v + Math.round((Math.random() - 0.5) * 4)));
+    }
+    refresh();
+  }
+
+  S.burst = 0;
+  S.running = false;
+  log('hub', 'lifecycle complete · bag ' + S.tag + ' handed to Terminal 2', 'ok');
+  refresh();
+}
+
+function tamper() {
+  S.tampered = true;
+  S.threat = Math.min(5, S.threat + 1);
+  log('attacker', 'flipped one ciphertext byte in flight', 'warn');
+  if (S.quarantined) {
+    log('terminal1', 'POST /scan → 423 LOCKED · node quarantined', 'bad');
+    refresh();
+    return;
+  }
+  if (!S.running) runLifecycle();
+}
+
+function spoof() {
+  if (S.quarantined) {
+    log('guard', 'spoof burst already blocked · node quarantined', 'bad');
+    return;
+  }
+  S.burst = 12;
+  S.threat = 5;
+  S.canary = false;
+  S.quarantined = true;
+  ['seal','verify','ibe','abe','sse','fe','pre','he','guard'].forEach((k, i) => {
+    if (i < 8) setStep(k, 'fail', '424 · node quarantined');
+  });
+  setStep('guard', 'fail', 'HTTP 423 · QUARANTINED');
+  log('guard', 'burst 12 scans / 2 s · entropy 7.71 · canary modified', 'bad');
+  log('terminal1', 'CIRCUIT BREAKER TRIPPED · all writes → HTTP 423 LOCKED', 'bad');
+  refresh();
+}
+
+function resetNode() {
+  S.quarantined = false;
+  S.threat = 0; S.burst = 0; S.canary = true; S.running = false;
+  renderSteps();
+  log('ops', 'node reset · canary restored, breaker re-armed, quarantine cleared', 'ok');
+  refresh();
+}
+
+$('#runBtn').addEventListener('click', runLifecycle);
+$('#tamperBtn').addEventListener('click', tamper);
+$('#spoofBtn').addEventListener('click', spoof);
+$('#resetBtn').addEventListener('click', resetNode);
+$('#airlineBtn').addEventListener('click', () => {
+  if (S.quarantined) {
+    log('authority', 'PRE grant refused → 423 · terminal1-edge quarantined', 'bad');
+    return;
+  }
+  S.grantEnd = Date.now() + 30 * 60000;
+  log('authority', 'BBS98 re-key issued airport → airline-delta · 30 min, no private key revealed', 'ok');
+  refresh();
+});
+
+renderSteps();
+refresh();
+setInterval(refresh, 1000);
+log('terminal1', 'edge node up · SQLite zero-plaintext schema · 14 crypto modules loaded', 'ok');
+</script>
+</body>
+</html>
